@@ -1,0 +1,18 @@
+{
+  "id": "/project-aubrey/",
+  "name": "Project Aubrey",
+  "short_name": "Aubrey",
+  "description": "A naval battle game in the age of sail.",
+  "start_url": "/project-aubrey/",
+  "scope": "/project-aubrey/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#0c1829",
+  "theme_color": "#0c1829",
+  "icons": [
+    {"src": "/project-aubrey/app-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/project-aubrey/app-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "/project-aubrey/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

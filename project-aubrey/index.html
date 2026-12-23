@@ -2,7 +2,7 @@
 <html lang="en">
 	<head>
 		<meta charset="utf-8">
-		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover">
 		<title>Project Aubrey</title>
 		<style>
 html, body, #canvas {
@@ -93,7 +93,65 @@ body {
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 
-	</head>
+	<!-- the app on the Home Screen (tools/web_app) -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Aubrey">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#0c1829">
+<style>
+html, body { background: #0c1829 !important; overscroll-behavior: none; }
+body, #canvas { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+#status { background-color: #0c1829 !important; }
+#safe { position: fixed; inset: 0; visibility: hidden; pointer-events: none; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+</style>
+<script>
+// The edges that the notch and the home bar cover, as shares of the screen: "left,top,right,bottom".
+window.aubreyInsets = function () {
+	let p = document.getElementById('safe');
+	if (!p) { p = document.createElement('div'); p.id = 'safe'; document.body.appendChild(p); }
+	const s = getComputedStyle(p), w = innerWidth || 1, h = innerHeight || 1;
+	return [parseFloat(s.paddingLeft) / w, parseFloat(s.paddingTop) / h, parseFloat(s.paddingRight) / w, parseFloat(s.paddingBottom) / h].join(',');
+};
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+// The game starts when this is settled (finish.py puts it before engine.startGame). In a browser
+// tab: at once. In the app: when we know that there is no newer release, or it has been fetched.
+window.aubreyReady = (async function () {
+	const app = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+	const sw = navigator.serviceWorker;
+	if (!app || !sw) { return; }
+	const wait = (ms) => new Promise((ok) => setTimeout(ok, ms, 'late'));
+	try {
+		if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
+		const r = await sw.getRegistration();
+		if (!r) {
+			// the first start: keep a copy of the whole game, for a start without the internet
+			await sw.register('sw.js', {updateViaCache: 'none'});
+			return;
+		}
+		if (!r.waiting && navigator.onLine !== false) {
+			await Promise.race([r.update(), wait(4000)]);      // (no answer in time: play what we have)
+			const next = r.installing;
+			if (next) {
+				await Promise.race([wait(90000), new Promise((ok) => next.addEventListener('statechange', ok))]);
+			}
+		}
+		if (r.waiting) {
+			// the new release takes over, and the page starts again from it
+			const changed = new Promise((ok) => sw.addEventListener('controllerchange', ok, {once: true}));
+			r.waiting.postMessage('take over');
+			if (await Promise.race([changed, wait(5000)]) !== 'late') {
+				location.reload();
+				await new Promise(() => {});
+			}
+		}
+	} catch (err) {
+		console.warn('No offline copy, or no internet:', err);
+	}
+})();
+</script>
+</head>
 	<body>
 		<canvas id="canvas">
 			Your browser does not support the canvas tag.
@@ -111,7 +169,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":10816544,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":10818300,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -199,7 +257,7 @@ const engine = new Engine(GODOT_CONFIG);
 		}
 	} else {
 		setStatusMode('progress');
-		engine.startGame({
+		window.aubreyReady.then(() => engine.startGame({
 			'onProgress': function (current, total) {
 				if (current > 0 && total > 0) {
 					statusProgress.value = current;
@@ -209,7 +267,7 @@ const engine = new Engine(GODOT_CONFIG);
 					statusProgress.removeAttribute('max');
 				}
 			},
-		}).then(() => {
+		})).then(() => {
 			setStatusMode('hidden');
 		}, displayFailureNotice);
 	}
